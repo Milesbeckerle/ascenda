@@ -1,6 +1,6 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
-/* ============ ASCENDA — VISUAL SYSTEM (PALETA A: FOGO & SOMBRA) ============ */
+/* ============ ASCENDA - VISUAL SYSTEM (PALETA A: FOGO & SOMBRA) ============ */
 :root {
   --bg: #070a14;
   --bg-2: #0b0f1f;
@@ -24,6 +24,20 @@ html {
   scroll-behavior: smooth;
 }
 
+* {
+  cursor: none !important;
+}
+
+html,
+body {
+  cursor: none;
+}
+
+a,
+button {
+  cursor: none;
+}
+
 body {
   color: var(--text);
   background: var(--bg);
@@ -32,7 +46,7 @@ body {
     "Apple Color Emoji", "Segoe UI Emoji";
 }
 
-/* Fundo cinematográfico com glow orgânico */
+/* Fundo cinematografico com glow organico */
 body::before {
   content: "";
   position: fixed;
@@ -59,7 +73,7 @@ body::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='190'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='190' height='190' filter='url(%23n)' opacity='.65'/%3E%3C/svg%3E");
 }
 
-/* Seleção */
+/* Selecao */
 ::selection {
   background: rgba(255, 122, 0, 0.35);
   color: #fff;
