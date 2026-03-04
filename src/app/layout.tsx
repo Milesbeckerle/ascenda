@@ -1,5 +1,7 @@
-﻿import type { Metadata } from "next";
-import { FlameCursor } from "@/components/effects/FlameCursor";
+import type { Metadata } from "next";
+import { FlameIndexProvider } from "@/components/flame/FlameIndexProvider";
+import CursorTrailCanvas from "@/components/ui/CursorTrailCanvas";
+import FlameCursor from "@/components/ui/FlameCursor";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,8 +16,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body className="antialiased">
-        <FlameCursor />
-        {children}
+        <FlameIndexProvider>
+          <CursorTrailCanvas />
+          <FlameCursor />
+          {children}
+        </FlameIndexProvider>
       </body>
     </html>
   );

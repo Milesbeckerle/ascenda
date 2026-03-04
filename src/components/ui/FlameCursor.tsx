@@ -1,149 +1,170 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { useFlameIndex } from "../flame/FlameIndexProvider";
 
-const FPS = 30;
-const SMOOTHING = 0.45;
-const SIZE = 96;
-const SIZE_HOT = 124;
-const OFFSET_X = 0;
-const OFFSET_Y = 0;
-const FRAME_COUNT = 210;
+function clamp01(n: number) {
+  return Math.max(0, Math.min(1, n));
+}
+function lerp(a: number, b: number, t: number) {
+  return a + (b - a) * t;
+}
+function hexToRgb(hex: string) {
+  const h = hex.replace("#", "").trim();
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const n = parseInt(full, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+function mixHex(a: string, b: string, t: number) {
+  const A = hexToRgb(a);
+  const B = hexToRgb(b);
+  const r = Math.round(lerp(A.r, B.r, t));
+  const g = Math.round(lerp(A.g, B.g, t));
+  const b2 = Math.round(lerp(A.b, B.b, t));
+  return `rgb(${r},${g},${b2})`;
+}
+function flameColorFromIndex(x: number) {
+  const t = clamp01(x);
+  const stops = [
+    { p: 0.0, c: "#FFFFFF" },
+    { p: 0.2, c: "#FFEF6B" },
+    { p: 0.4, c: "#FFC247" },
+    { p: 0.6, c: "#FF7A00" },
+    { p: 0.8, c: "#FF3D2E" },
+    { p: 1.0, c: "#D90B1C" },
+  ];
+  for (let i = 1; i < stops.length; i++) {
+    const prev = stops[i - 1];
+    const next = stops[i];
+    if (t <= next.p) {
+      const local = (t - prev.p) / (next.p - prev.p);
+      return mixHex(prev.c, next.c, clamp01(local));
+    }
+  }
+  return stops[stops.length - 1].c;
+}
 
-const HOT_SELECTOR = 'a, button, [data-cursor="hot"], .a-card, .a-card-strong';
+export default function FlameCursor() {
+  const { flameIndex } = useFlameIndex();
+  const cursorRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const idSeed = useId().replace(/:/g, "");
+  const initialX = typeof window === "undefined" ? 0 : window.innerWidth / 2;
+  const initialY = typeof window === "undefined" ? 0 : window.innerHeight / 2;
 
-const toFrameSrc = (index: number) => `/cursor/flame_${String(index).padStart(3, "0")}.png`;
+  const target = useRef({ x: initialX, y: initialY });
+  const pos = useRef({ x: initialX, y: initialY });
 
-export function FlameCursor() {
-  const cursorRef = useRef<HTMLDivElement>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
+  const [isHot, setIsHot] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
 
-  const frames = useMemo(
-    () => Array.from({ length: FRAME_COUNT }, (_, index) => toFrameSrc(index + 1)),
-    [],
-  );
+  const ids = { turb: `turb-${idSeed}`, glow: `glow-${idSeed}` };
 
   useEffect(() => {
-    const cursor = cursorRef.current;
-    const image = imageRef.current;
-
-    if (!cursor || !image) {
-      return;
+    function onPointerDown(e: PointerEvent) {
+      if (e.pointerType === "touch") setIsVisible(false);
     }
-
-    const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
-    const hasHover = window.matchMedia("(hover: hover)").matches;
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (!hasFinePointer || !hasHover || prefersReducedMotion) {
-      cursor.style.display = "none";
-      return;
+    function onMouseEnter() {
+      setIsVisible(true);
     }
-
-    for (const src of frames) {
-      const preload = new Image();
-      preload.src = src;
-    }
-
-    const frameDuration = 1000 / FPS;
-
-    let rafId = 0;
-    let targetX = window.innerWidth * 0.5;
-    let targetY = window.innerHeight * 0.5;
-    let smoothX = targetX;
-    let smoothY = targetY;
-    let smoothScale = 1;
-    let currentFrame = 0;
-    let lastTime = performance.now();
-    let frameAccumulator = 0;
-    let isVisible = false;
-    let isHot = false;
-
-    cursor.style.width = `${SIZE}px`;
-    cursor.style.height = `${SIZE}px`;
-    image.src = frames[currentFrame];
-
-    const setHotState = (value: boolean) => {
-      if (value === isHot) {
-        return;
-      }
-
-      isHot = value;
-      cursor.classList.toggle("flame-cursor--hot", value);
-    };
-
-    const updateHoverState = () => {
-      const element = document.elementFromPoint(smoothX, smoothY);
-      const nextIsHot = element instanceof Element && Boolean(element.closest(HOT_SELECTOR));
-      setHotState(nextIsHot);
-    };
-
-    const onMouseMove = (event: MouseEvent) => {
-      targetX = event.clientX;
-      targetY = event.clientY;
-
-      if (!isVisible) {
-        isVisible = true;
-        smoothX = targetX;
-        smoothY = targetY;
-        cursor.style.opacity = "1";
-      }
-    };
-
-    const onMouseEnter = () => {
-      if (!isVisible) {
-        isVisible = true;
-        cursor.style.opacity = "1";
-      }
-    };
-
-    const onMouseLeave = () => {
-      isVisible = false;
-      cursor.style.opacity = "0";
-    };
-
-    const tick = (time: number) => {
-      const delta = time - lastTime;
-      lastTime = time;
-      frameAccumulator += delta;
-
-      smoothX += (targetX - smoothX) * SMOOTHING;
-      smoothY += (targetY - smoothY) * SMOOTHING;
-      updateHoverState();
-      const targetScale = isHot ? SIZE_HOT / SIZE : 1;
-      smoothScale += (targetScale - smoothScale) * 0.36;
-
-      const drawX = smoothX - SIZE * 0.5 + OFFSET_X;
-      const drawY = smoothY - SIZE * 0.5 + OFFSET_Y;
-      cursor.style.transform = `translate3d(${drawX}px, ${drawY}px, 0) scale(${smoothScale})`;
-
-      while (frameAccumulator >= frameDuration) {
-        frameAccumulator -= frameDuration;
-        currentFrame = (currentFrame + 1) % frames.length;
-        image.src = frames[currentFrame];
-      }
-
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    window.addEventListener("mousemove", onMouseMove, { passive: true });
-    window.addEventListener("mouseenter", onMouseEnter, { passive: true });
-    window.addEventListener("mouseleave", onMouseLeave, { passive: true });
-
-    rafId = window.requestAnimationFrame(tick);
-
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("mouseenter", onMouseEnter);
     return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("mouseenter", onMouseEnter);
-      window.removeEventListener("mouseleave", onMouseLeave);
     };
-  }, [frames]);
+  }, []);
+
+  useEffect(() => {
+    const HOT_SELECTOR = 'a, button, [data-cursor="hot"], .a-card, .a-card-strong, input, textarea, select';
+
+    function onMove(e: PointerEvent) {
+      if (e.pointerType === "touch") return;
+      target.current.x = e.clientX;
+      target.current.y = e.clientY;
+
+      const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+      const hot = !!(el && el.closest && el.closest(HOT_SELECTOR));
+      setIsHot(hot);
+    }
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, []);
+
+  useEffect(() => {
+    const el = cursorRef.current;
+    if (!el) return;
+    const cursorEl = el;
+
+    const SMOOTH_BASE = 0.28;
+    const SMOOTH_FAST = 0.42;
+    const SPEED_TRIGGER = 18;
+
+    let lastX = pos.current.x;
+    let lastY = pos.current.y;
+
+    function loop() {
+      const dx = target.current.x - pos.current.x;
+      const dy = target.current.y - pos.current.y;
+
+      const vx = pos.current.x - lastX;
+      const vy = pos.current.y - lastY;
+      const speed = Math.sqrt(vx * vx + vy * vy);
+
+      const s = speed > SPEED_TRIGGER ? SMOOTH_FAST : SMOOTH_BASE;
+
+      pos.current.x += dx * s;
+      pos.current.y += dy * s;
+
+      lastX = pos.current.x;
+      lastY = pos.current.y;
+
+      cursorEl.style.transform = `translate3d(${pos.current.x}px, ${pos.current.y}px, 0) translate3d(-50%, -50%, 0)`;
+
+      rafRef.current = requestAnimationFrame(loop);
+    }
+
+    rafRef.current = requestAnimationFrame(loop);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const flameColor = flameColorFromIndex(flameIndex);
+  const size = isHot ? 44 : 34;
+  const cursorStyle = {
+    width: size,
+    height: size,
+    "--flameColor": flameColor,
+  } as React.CSSProperties;
+
+  if (!isVisible) return null;
 
   return (
-    <div ref={cursorRef} className="flame-cursor" aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={imageRef} alt="" draggable={false} decoding="async" />
+    <div
+      ref={cursorRef}
+      className={`a-flame-cursor ${isHot ? "a-flame-cursor--hot" : ""}`}
+      style={cursorStyle}
+      aria-hidden="true"
+    >
+      <svg width="0" height="0" style={{ position: "absolute" }}>
+        <defs>
+          <filter id={ids.turb} x="-40%" y="-40%" width="180%" height="180%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="2" result="noise" />
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="18" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+          <filter id={ids.glow} x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="4.6" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+      </svg>
+
+      <div className="a-flame-core" />
     </div>
   );
 }

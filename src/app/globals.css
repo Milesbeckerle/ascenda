@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 /* ============ ASCENDA - VISUAL SYSTEM (PALETA A: FOGO & SOMBRA) ============ */
 :root {
@@ -22,20 +22,6 @@
 
 html {
   scroll-behavior: smooth;
-}
-
-* {
-  cursor: none !important;
-}
-
-html,
-body {
-  cursor: none;
-}
-
-a,
-button {
-  cursor: none;
 }
 
 body {
@@ -111,4 +97,59 @@ body::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+html,
+body {
+  cursor: none;
+}
+
+.a-trail-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+}
+
+.a-flame-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  pointer-events: none;
+  will-change: transform;
+  opacity: 0.98;
+}
+
+.a-flame-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  clip-path: path("M 50 1 C 67 13 86 30 83 50 C 80 70 64 99 50 99 C 36 99 20 70 17 50 C 14 30 33 13 50 1 C 49 0 51 0 50 1 Z");
+  background: radial-gradient(circle at 55% 35%, rgba(255,255,255,1) 0%, var(--flameColor) 55%, rgba(0,0,0,0) 78%);
+  filter: blur(0.2px);
+  transform: translateZ(0);
+  box-shadow: 0 0 18px rgba(255,255,255,0.22);
+}
+
+.a-flame-core::before {
+  content: "";
+  position: absolute;
+  inset: -16%;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 40% 35%, rgba(255,255,255,0.65), rgba(255,255,255,0.0) 62%),
+    radial-gradient(circle at 60% 55%, rgba(255,255,255,0.28), rgba(255,255,255,0.0) 66%);
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  filter: blur(8px);
+}
+
+.a-flame-cursor--hot .a-flame-core {
+  box-shadow: 0 0 22px rgba(255,255,255,0.28);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a-trail-canvas { display: none; }
 }
