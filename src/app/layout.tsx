@@ -17,9 +17,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-BR">
       <body className="antialiased">
         <FlameIndexProvider>
+          {children}
           <CursorTrailCanvas />
           <FlameCursor />
-          {children}
         </FlameIndexProvider>
       </body>
     </html>
